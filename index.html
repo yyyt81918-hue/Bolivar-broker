@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bolívar Crypto - Tu Billetera</title>
+    <style>
+        :root {
+            --primary: #007bff;
+            --bg: #f4f6f9;
+            --card-bg: #ffffff;
+            --text: #333;
+            --gray: #888;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+        }
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; margin: 0; background-color: var(--bg); color: var(--text); padding-bottom: 80px; }
+        
+        /* Header */
+        .header { background: var(--card-bg); padding: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100; }
+        .logo { font-weight: 700; font-size: 1.1rem; color: var(--primary); }
+        .balance-header { text-align: right; }
+        .balance-label { font-size: 0.8rem; color: var(--gray); }
+        .balance-value { font-size: 1.2rem; font-weight: bold; color: var(--success); }
+
+        /* Main Content */
+        .container { padding: 15px; }
+        
+        /* Balance Card */
+        .card { background: var(--card-bg); border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card-title { font-size: 0.9rem; color: var(--gray); margin-bottom: 10px; }
+        .big-balance { font-size: 2.2rem; font-weight: 800; margin: 0; color: #2c3e50; }
+        .sub-text { font-size: 0.8rem; color: var(--gray); margin-top: 5px; }
+
+        /* Action Buttons */
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-bottom: 10px; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        
+        /* Alert Box (The Trap) */
+        .alert-box { background: #fff3cd; border-left: 4px solid var(--warning); padding: 15px; border-radius: 4px; margin-bottom: 15px; display: none; }
+        .alert-title { font-weight: bold; color: #856404; margin-bottom: 5px; }
+        .alert-amount { font-size: 1.1rem; font-weight: bold; color: var(--danger); display: block; margin: 5px 0; }
+
+        /* Transaction List */
+        .tx-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+        .tx-desc { font-weight: 500; }
+        .tx-amount.positive { color: var(--success); }
+        .tx-amount.negative { color: var(--danger); }
+
+        /* Support Chat Widget */
+        .chat-btn { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer; z-index: 200; }
+        .chat-window { position: fixed; bottom: 80px; right: 20px; width: 300px; background: white; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); display: none; z-index: 200; overflow: hidden; border: 1px solid #ddd; }
+        .chat-header { background: var(--primary); color: white; padding: 10px; font-weight: bold; font-size: 0.9rem; }
+        .chat-body { height: 200px; padding: 10px; overflow-y: auto; background: #f9f9f9; font-size: 0.85rem; }
+        .chat-msg { background: #e9ecef; padding: 8px; border-radius: 8px; margin-bottom: 8px; max-width: 80%; }
+        .chat-input-area { padding: 10px; border-top: 1px solid #eee; display: flex; }
+        .chat-input-area input { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        .chat-input-area button { background: var(--primary); color: white; border: none; padding: 0 15px; border-radius: 4px; margin-left: 5px; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 300; align-items: center; justify-content: center; }
+        .modal-content { background: white; width: 90%; max-width: 400px; padding: 20px; border-radius: 12px; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 0.9rem; color: var(--gray); }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">Bolívar<span style="color:#333">Exchange</span></div>
+        <div class="balance-header">
+            <div class="balance-label">Saldo Disponible</div>
+            <div class="balance-value" id="displayBalance">Bs 0.00</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Alert Box (Hidden by default) -->
+        <div class="alert-box" id="scamAlert">
+            <div class="alert-title">⚠️ Verificación de Liquidez Requerida</div>
+            <p style="margin:0; font-size:0.85rem;">Su retiro de <strong id="alertAmount">Bs 0</strong> está en cola. Para liberarlo inmediatamente, debe completar una <strong>Tasa de Procesamiento VIP</strong>.</p>
+            <span class="alert-amount" id="feeDisplay">Monto a pagar: Bs 0</span>
+            <button class="btn btn-primary" style="margin-top:10px;" onclick="payFee()">Pagar y Liberar</button>
+        </div>
+
+        <!-- Balance Card -->
+        <div class="card">
+            <div class="card-title">Resumen de Cuenta</div>
+            <h1 class="big-balance" id="mainBalance">Bs 0.00</h1>
+            <div class="sub-text">Fondos ganados: <span id="profitDisplay">Bs 0.00</span></div>
+            <div class="actions" style="margin-top:15px;">
+                <button class="btn btn-primary" onclick="openWithdrawModal()">Retirar Fondos</button>
+                <button class="btn btn-outline" onclick="alert('Redirigiendo a Pago Móvil...')">Depositar</button>
+            </div>
+        </div>
+
+        <!-- Transactions -->
+        <div class="card">
+            <div class="card-title">Historial Reciente</div>
+            <div id="txList">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Support Chat Widget -->
+    <div class="chat-btn" onclick="toggleChat()">💬</div>
+    <div class="chat-window" id="chatWindow">
+        <div class="chat-header">Soporte Técnico</div>
+        <div class="chat-body" id="chatBody">
+            <div class="chat-msg">Hola, ¿en qué podemos ayudarte hoy?</div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chatInput" placeholder="Escribe aquí...">
+            <button onclick="sendChat()">➤</button>
+        </div>
+    </div>
+
+    <!-- Withdraw Modal -->
+    <div class="modal" id="withdrawModal">
+        <div class="modal-content">
+            <h3>Retirar a Billetera</h3>
+            <div class="input-group">
+                <label>Cuenta Destino (Pago Móvil / Zelle)</label>
+                <input type="text" placeholder="0412-1234567">
+            </div>
+            <div class="input-group">
+                <label>Cantidad (Bs)</label>
+                <input type="number" id="withdrawAmount" value="0" readonly style="background:#f0f0f0;">
+            </div>
+            <button class="btn btn-primary" onclick="processWithdraw()">Confirmar Retiro</button>
+            <button class="btn" style="margin-top:10px; color:#666;" onclick="closeModal()">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        // Simulated Data from Admin
+        let customerData = {
+            balance: 0,
+            profit: 0,
+            fee: 0,
+            locked: false
+        };
+
+        // Load data from localStorage (set by admin page)
+        function loadData() {
+            const saved = localStorage.getItem('bolivarBrokerData');
+            if (saved) {
+                customerData = JSON.parse(saved);
+                updateUI();
+            } else {
+                // Default if no admin data yet
+                customerData.balance = 1500000; // Example: 1.5M Bs
+                customerData.profit = 250000;
+                customerData.fee = 50000;
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('mainBalance').innerText = formatBs(customerData.balance);
+            document.getElementById('displayBalance').innerText = formatBs(customerData.balance);
+            document.getElementById('profitDisplay').innerText = formatBs(customerData.profit);
+            document.getElementById('withdrawAmount').value = customerData.balance;
+            
+            // Add fake transaction history
+            const txList = document.getElementById('txList');
+            if(txList.innerHTML === "") {
+                txList.innerHTML = `
+                    <div class="tx-item">
+                        <div>
+                            <div class="tx-desc">Inversión BTC High Yield</div>
+                            <div style="font-size:0.75rem; color:#888;">Hoy, 10:00 AM</div>
+                        </div>
+                        <div class="tx-amount positive">+${formatBs(customerData.profit)}</div>
+                    </div>
+                    <div class="tx-item">
+                        <div>
+                            <div class="tx-desc">Depósito Inicial</div>
+                            <div style="font-size:0.75rem; color:#888;">Ayer, 09:30 AM</div>
+                        </div>
+                        <div class="tx-amount positive">+${formatBs(customerData.balance - customerData.profit)}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function formatBs(num) {
+            return num.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function openWithdrawModal() {
+            document.getElementById('withdrawModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('withdrawModal').style.display = 'none';
+        }
+
+        function processWithdraw() {
+            closeModal();
+            // Trigger the Scam Alert
+            document.getElementById('scamAlert').style.display = 'block';
+            document.getElementById('alertAmount').innerText = formatBs(customerData.balance);
+            document.getElementById('feeDisplay').innerText = "Monto a pagar: " + formatBs(customerData.fee);
+            document.getElementById('scamAlert').scrollIntoView({behavior: "smooth"});
+        }
+
+        function payFee() {
+            alert("Redirigiendo a Pago Móvil para pagar la Tasa de " + formatBs(customerData.fee));
+            // In a real scenario, this would open a payment gateway or show your QR code
+            // For now, we just simulate success
+            setTimeout(() => {
+                alert("¡Pago recibido! Tu retiro será procesado en 24 horas.");
+                // You could add logic here to increase the fee for the next round
+                customerData.fee = Math.floor(customerData.fee * 1.5); 
+                localStorage.setItem('bolivarBrokerData', JSON.stringify(customerData));
+                location.reload();
+            }, 1000);
+        }
+
+        // Chat Logic
+        function toggleChat() {
+            const win = document.getElementById('chatWindow');
+            win.style.display = win.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function sendChat() {
+            const input = document.getElementById('chatInput');
+            const msg = input.value;
+            if(!msg) return;
+            
+            const body = document.getElementById('chatBody');
+            body.innerHTML += `<div class="chat-msg" style="background:#d4edda; margin-left:auto;">${msg}</div>`;
+            input.value = "";
+            
+            // Auto-reply
+            setTimeout(() => {
+                body.innerHTML += `<div class="chat-msg">Gracias por tu paciencia. Estamos verificando tu liquidez. Por favor, intenta pagar la tasa para acelerar el proceso.</div>`;
+                body.scrollTop = body.scrollHeight;
+            }, 1000);
+        }
+
+        // Init
+        loadData();
+    </script>
+</body>
+  </html>
